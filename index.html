@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>App Cuaca Sederhana</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: linear-gradient(135deg, #4facfe, #00f2fe);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0;
+    }
+    .card {
+      background: #ffffff;
+      padding: 24px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+      width: 320px;
+      text-align: center;
+    }
+    .search-box {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    button {
+      padding: 10px 16px;
+      background: #0077ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: #005fcc; }
+    .temp { font-size: 48px; font-weight: bold; margin: 10px 0; }
+    .details { color: #555; font-size: 14px; }
+    .error { color: #d93025; font-size: 14px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Cek Cuaca</h2>
+    <div class="search-box">
+      <input type="text" id="cityInput" placeholder="Masukkan nama kota..." value="Makassar" />
+      <button onclick="getWeather()">Cari</button>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <script>
+    const weatherDescriptions = {
+      0: "Cerah", 1: "Cerah Berawan", 2: "Berawan Sebagian", 3: "Mendung",
+      45: "Berkabut", 51: "Gerimis Ringan", 61: "Hujan Ringan",
+      63: "Hujan Sedang", 65: "Hujan Lebat", 80: "Hujan Lokal", 95: "Badai Petir"
+    };
+
+    async function getWeather() {
+      const city = document.getElementById("cityInput").value.trim();
+      const resultDiv = document.getElementById("result");
+      if (!city) return;
+
+      resultDiv.innerHTML = "<p>Memuat data...</p>";
+
+      try {
+        // 1. Ubah nama kota menjadi koordinat (latitude & longitude)
+        const geoRes = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=id`
+        );
+        const geoData = await geoRes.json();
+
+        if (!geoData.results || geoData.results.length === 0) {
+          resultDiv.innerHTML = `<p class="error">Kota "${city}" tidak ditemukan.</p>`;
+          return;
+        }
+
+        const { latitude, longitude, name, country } = geoData.results[0];
+
+        // 2. Ambil data cuaca berdasarkan koordinat
+        const weatherRes = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code`
+        );
+        const weatherData = await weatherRes.json();
+        const current = weatherData.current;
+        const desc = weatherDescriptions[current.weather_code] || "Kondisi lainnya";
+
+        // 3. Tampilkan hasil ke layar
+        resultDiv.innerHTML = `
+          <h3>${name}, ${country}</h3>
+          <div class="temp">${current.temperature_2m}°C</div>
+          <p><strong>${desc}</strong></p>
+          <p class="details">
+            Kelembapan: ${current.relative_humidity_2m}%<br>
+            Angin: ${current.wind_speed_10m} km/jam
+          </p>
+        `;
+      } catch (err) {
+        resultDiv.innerHTML = `<p class="error">Gagal mengambil data cuaca. Cek koneksi internet Anda.</p>`;
+      }
+    }
+
+    // Jalankan otomatis saat halaman dibuka
+    getWeather();
+  </script>
+</body>
+</html>
